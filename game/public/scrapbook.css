@@ -23,3 +23,62 @@ body:before{content:"";position:absolute;inset:0;z-index:-1;background-image:url
 .single-story-reveal{max-width:1500px}.single-story-reveal>.section-title{font-size:38px;margin:14px 0 22px}.single-story-reveal>.eyebrow{margin-top:24px}.single-album .reveal-chain{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.single-album .reveal-step{min-width:0;min-height:360px;transform:none}.single-album .reveal-step canvas{width:100%;aspect-ratio:4/3}.single-album .revealed-text{font-size:clamp(20px,2.2vw,30px);overflow-wrap:anywhere}.single-album>h2{margin:24px 0}.single-story-reveal .reveal-controls{position:static}
 @media(max-width:900px){.single-album .reveal-chain{gap:14px}.single-album .reveal-step{padding:12px;min-height:270px}.single-album figcaption{flex-wrap:wrap}.single-album figcaption small{margin-left:0}}
 @media(max-width:650px){.single-story-reveal>.section-title{font-size:30px}.single-album .reveal-chain{grid-template-columns:1fr;gap:20px}.single-album .reveal-step{min-height:0}.single-album>h2{font-size:20px}.single-album .revealed-text{font-size:23px}}
+
+
+/* Drawing controls */
+.drawing-workspace .tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: center; }
+.drawing-workspace .colors { gap: 10px; }
+.drawing-workspace .swatch { width: 32px; height: 32px; border-width: 3px; }
+.drawing-workspace .custom-color { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.drawing-workspace #custom-color { width: 38px; height: 38px; padding: 3px; border-radius: 9px; cursor: pointer; }
+.brush-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.tool-mode { display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid #e4d5e2; border-radius: 10px; }
+.drawing-workspace .tool { min-height: 38px; padding: 8px 12px; font-size: 12px; font-weight: 650; }
+.drawing-workspace .tool[aria-pressed=true] { background: var(--soft); color: var(--plum); }
+.drawing-workspace .size-label { margin: 0; font-size: 12px; font-weight: 650; gap: 8px; }
+.size-label input { width: clamp(76px, 15vw, 140px); accent-color: var(--plum); }
+.brush-preview { width: 38px; height: 38px; border: 1px solid #e4d5e2; background: #fff; border-radius: 9px; display: grid; place-items: center; }
+#brush-dot { display: block; width: var(--dot-size, 5px); height: var(--dot-size, 5px); background: var(--dot-color, #302c38); border-radius: 50%; box-shadow: 0 0 0 1px #302c3820; }
+.drawing-workspace .tool-actions { width: auto; margin: 0; justify-content: flex-end; gap: 4px; }
+@media (max-width: 700px) {
+  .drawing-workspace .tools { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .drawing-workspace .colors { gap: 8px; }
+  .drawing-workspace .swatch { width: 36px; height: 36px; }
+  .drawing-workspace .tool { min-height: 44px; }
+  .drawing-workspace .tool-actions { justify-content: flex-start; }
+  .drawing-workspace .custom-color { justify-self: start; }
+}
+
+/* Shape tools share the drawing toolbar and wrap on narrow screens. */
+.tool-mode { flex-wrap: wrap; }
+.drawing-workspace .tool[data-shape] { min-width: 38px; font-size: 18px; line-height: 1; }
+@media (max-width: 700px) { .drawing-workspace .tool[data-shape] { min-width: 44px; } }
+
+/* Room communication stays available throughout the game. */
+.communication[hidden], .communication [hidden] { display: none !important; }
+.communication { position: fixed; z-index: 20; right: 24px; bottom: 24px; width: min(350px, calc(100vw - 32px)); color: var(--plum); }
+.communication > summary { display: flex; align-items: center; gap: 8px; justify-content: space-between; width: max-content; max-width: 100%; margin-left: auto; cursor: pointer; padding: 13px 18px; background: #70445f; color: #fff; border-radius: 14px; box-shadow: 0 5px 20px #522d6033; font-weight: 750; font-size: 14px; list-style: none; }
+.communication > summary::-webkit-details-marker { display: none; }
+.communication[open] > summary { border-radius: 13px 13px 0 0; }
+#chat-unread { min-width: 21px; height: 21px; padding: 2px 6px; display: grid; place-items: center; background: #ffd38b; color: #522d60; border-radius: 12px; font-size: 11px; }
+#voice-badge:empty { display: none; }
+.communication-panel { display: flex; flex-direction: column; max-height: min(600px, calc(100dvh - 110px)); overflow: auto; background: #fffdf9; border: 1px solid #dfcedf; border-radius: 15px 0 15px 15px; box-shadow: 0 10px 38px #522d6030; }
+.voice-panel, .chat-panel { padding: 16px; }
+.voice-panel { background: #fbf0f4; border-bottom: 1px solid #e6d7e0; }
+.communication h2 { font-size: 15px; letter-spacing: -.02em; }
+.voice-heading { display: flex; justify-content: space-between; align-items: center; }
+#voice-count, #voice-status { font-size: 11px; color: var(--muted); }
+#voice-status { margin: 8px 0 10px; line-height: 1.5; }
+.voice-members { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.voice-member { padding: 4px 8px; background: #fffdf9; border: 1px solid #e6d7e0; border-radius: 8px; font-size: 11px; overflow-wrap: anywhere; max-width: 100%; }
+.voice-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.communication .button { padding: 10px 13px; min-height: 38px; gap: 5px; }
+#voice-audio { display: none; }
+.chat-panel { display: flex; flex-direction: column; min-height: 165px; gap: 10px; }
+#chat-log { height: clamp(110px, 30dvh, 250px); overflow: auto; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 7px; padding: 4px 3px; }
+.chat-entry { background: #f5ecf1; padding: 8px 10px; border-radius: 9px; align-self: flex-start; max-width: 93%; color: #493647; font-size: 13px; white-space: pre-wrap; }
+.chat-entry.mine { background: #e8d9ef; align-self: flex-end; }
+.chat-entry strong { display: block; font-size: 10px; color: #89536e; margin-bottom: 3px; }
+#chat-form { display: flex; gap: 6px; }
+#chat-input { flex: 1; padding: 10px; font-size: 13px; }
+@media(max-width:650px) { .communication { right: 12px; bottom: 12px; width: min(340px, calc(100vw - 24px)); } .communication-panel { max-height: calc(100dvh - 84px); } .communication .button { min-height: 44px; } }

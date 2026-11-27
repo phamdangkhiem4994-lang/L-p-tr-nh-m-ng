@@ -24,11 +24,28 @@ export function observeDrawing(canvas, strokes) {
   observer.observe(canvas); paint(canvas, strokes);
   return () => observer.disconnect();
 }
+function shapePoints(shape, start, end) {
+  if (shape === 'line') return [start, end];
+  if (shape === 'rectangle') return [start, {x:end.x,y:start.y}, end, {x:start.x,y:end.y}, start];
+  const cx = (start.x + end.x) / 2, cy = (start.y + end.y) / 2;
+  const rx = Math.abs(end.x - start.x) / 2, ry = Math.abs(end.y - start.y) / 2;
+  const points = Array.from({length: 48}, (_, i) => {
+    const angle = i * Math.PI * 2 / 48;
+    return {x:Math.max(0,Math.min(1,cx + rx * Math.cos(angle))), y:Math.max(0,Math.min(1,cy + ry * Math.sin(angle)))};
+  });
+  points.push(points[0]);
+  return points;
+}
 export class DrawingPad {
   constructor(canvas, strokes = [], onChange = () => {}) {
     Object.assign(this, { canvas, strokes, onChange, color: '#302c38', size: 5, locked: false, pointer: null });
     this.redoStrokes = [];
     this.inkColor = this.color;
+    this.erasing = false;
+    this.shape = null;
+    this.activeShape = null;
+    this.brushSize = 5;
+    this.eraserSize = 20;
     this.abort = new AbortController();
     const options = { signal: this.abort.signal };
     canvas.addEventListener('pointerdown', event => this.down(event), options);
@@ -48,23 +65,53 @@ export class DrawingPad {
     event.preventDefault(); this.pointer = event.pointerId;
     this.canvas.setPointerCapture(event.pointerId);
     this.redoStrokes.length = 0;
-    this.strokes.push({ color: this.color, size: this.size, points: [this.point(event)] });
+    const start = this.point(event);
+    this.activeShape = this.shape ? {kind:this.shape, start} : null;
+    this.strokes.push({ color: this.color, size: this.size, points: [start] });
     this.render(); this.onChange(this.strokes);
   }
   move(event) {
     if (this.locked || this.pointer !== event.pointerId) return;
     event.preventDefault();
-    const samples = event.getCoalescedEvents?.();
-    for (const sample of samples?.length ? samples : [event]) this.strokes.at(-1).points.push(this.point(sample));
+    if (this.activeShape) {
+      this.strokes.at(-1).points = shapePoints(this.activeShape.kind, this.activeShape.start, this.point(event));
+    } else {
+      const samples = event.getCoalescedEvents?.();
+      for (const sample of samples?.length ? samples : [event]) this.strokes.at(-1).points.push(this.point(sample));
+    }
     this.render();
   }
   end(event) {
     if (this.pointer !== event.pointerId) return;
-    this.pointer = null; this.onChange(this.strokes);
+    if (this.activeShape && event.type === 'pointerup') this.move(event);
+    this.finish();
   }
-  finish() { this.pointer = null; this.onChange(this.strokes); }
-  selectColor(color) { this.inkColor = color; this.color = color; }
-  toggleEraser() { this.color = this.color === '#ffffff' ? this.inkColor : '#ffffff'; }
+  finish() { this.pointer = null; this.activeShape = null; this.onChange(this.strokes); }
+  selectColor(color) {
+    if (this.locked) return;
+    this.inkColor = color;
+    if (this.erasing) this.selectTool(false);
+    else this.color = color;
+  }
+  selectTool(erasing) {
+    if (this.locked) return;
+    this.erasing = erasing;
+    this.shape = null;
+    this.color = erasing ? '#ffffff' : this.inkColor;
+    this.size = erasing ? this.eraserSize : this.brushSize;
+  }
+  toggleEraser() { this.selectTool(!this.erasing); }
+  selectShape(shape) {
+    if (this.locked || !['line','rectangle','ellipse'].includes(shape)) return;
+    this.selectTool(false);
+    this.shape = shape;
+  }
+  setSize(size) {
+    if (this.locked) return;
+    this.size = size;
+    if (this.erasing) this.eraserSize = size;
+    else this.brushSize = size;
+  }
   undo() {
     if (this.locked) return;
     this.finish();

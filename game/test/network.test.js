@@ -107,3 +107,47 @@ test('GitHub Pages origin supports CORS preflight, room entry and WSS authentica
  const status=await new Promise((resolve,reject)=>{untrusted.once('unexpected-response',(req,res)=>{res.resume();resolve(res.statusCode);});untrusted.once('error',reject);});
  assert.equal(status,403);untrusted.terminate();
 });
+
+
+test('room chat keeps bounded history and voice signals stay within joined room members',async t=>{
+  const {url}=await launch(t);
+  const a=(await post(url,'/api/rooms',{name:'Alice'})).data;
+  const b=(await post(url,`/api/rooms/${a.roomCode}/join`,{name:'Bob'})).data;
+  const outsider=(await post(url,'/api/rooms',{name:'Outside'})).data;
+  const peers=await Promise.all([a,b,outsider].map(user=>connect(url,user)));
+  t.after(()=>peers.forEach(peer=>peer.ws.terminate()));
+  const [alice,bob,other]=peers;
+  await alice.snapshot(s=>s.players.length===2&&s.players.every(p=>p.online));
+  await bob.snapshot(s=>s.players.length===2&&s.players.every(p=>p.online));
+  await other.snapshot(s=>s.players[0].online);
+  alice.send({type:'chat.send',text:'  hello <script>  ',name:'Fake'});
+  const chat=await bob.wait(m=>m.type==='chat.message');
+  assert.equal(chat.entry.text,'hello <script>');assert.equal(chat.entry.name,'Alice');assert.equal(chat.entry.playerId,a.playerId);
+  alice.send({type:'chat.send',text:'x'.repeat(501)});
+  await alice.wait(m=>m.type==='communication.error');
+  assert.equal(alice.messages.some(m=>m.type==='request.error'),false);
+  assert.equal(other.messages.some(m=>m.type==='chat.message'),false);
+  alice.send({type:'voice.join'});bob.send({type:'voice.join'});other.send({type:'voice.join'});
+  const roster=await alice.wait(m=>m.type==='voice.roster'&&m.members.length===2);
+  await bob.wait(m=>m.type==='voice.roster'&&m.members.length===2);
+  const foreign=await other.wait(m=>m.type==='voice.roster'&&m.members.length===1);
+  const aid=roster.members.find(m=>m.playerId===a.playerId).id,bid=roster.members.find(m=>m.playerId===b.playerId).id;
+  alice.send({type:'voice.signal',to:foreign.members[0].id,signal:{type:'offer',sdp:'private'}});
+  alice.send({type:'voice.signal',to:bid,signal:{type:'offer',sdp:'example-offer'}});
+  const signal=await bob.wait(m=>m.type==='voice.signal');
+  assert.deepEqual(signal,{type:'voice.signal',from:aid,to:bid,signal:{type:'offer',sdp:'example-offer'}});
+  assert.equal(other.messages.some(m=>m.type==='voice.signal'),false);
+  alice.send({type:'voice.mute',muted:true});
+  await bob.wait(m=>m.type==='voice.roster'&&m.members.some(p=>p.id===aid&&p.muted));
+  const resumed=await connect(url,a);peers.push(resumed);
+  const history=await resumed.wait(m=>m.type==='chat.history');
+  assert.deepEqual(history.entries,[chat.entry]);
+  await bob.wait(m=>m.type==='voice.roster'&&m.members.length===1&&m.members[0].id===bid);
+  resumed.send({type:'voice.join'});
+  const next=await resumed.wait(m=>m.type==='voice.roster'&&m.members.length===2);
+  assert.notEqual(next.members.find(p=>p.playerId===a.playerId).id,aid);
+  resumed.send({type:'voice.leave'});
+  await resumed.wait(m=>m.type==='voice.roster'&&m.members.length===1&&m.members[0].id===bid);
+  bob.ws.terminate();
+  await resumed.wait(m=>m.type==='voice.roster'&&m.members.length===0);
+});

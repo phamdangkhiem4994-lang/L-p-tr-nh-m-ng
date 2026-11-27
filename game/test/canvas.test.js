@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DrawingPad } from '../client/canvas.js';
+import { validateDrawing } from '../server/game.js';
 
 function pad() {
   const value = Object.create(DrawingPad.prototype);
   Object.assign(value, { strokes: [], redoStrokes: [], locked: false, pointer: null,
-    color: '#302c38', inkColor: '#302c38', render() {}, onChange() {} });
+    color: '#302c38', inkColor: '#302c38', size: 5, brushSize: 5, eraserSize: 20, erasing: false, render() {}, onChange() {} });
   return value;
 }
 const stroke = color => ({ color, size: 5, points: [{ x: .5, y: .5 }] });
@@ -48,4 +49,56 @@ test('eraser returns to the chosen ink color', () => {
   assert.equal(p.color, '#7149bd');
   p.toggleEraser(); p.selectColor('#468d79');
   assert.equal(p.color, '#468d79');
+});
+
+test('custom white ink and eraser are separate tools with independent sizes', () => {
+  const p = pad();
+  p.selectColor('#ffffff');
+  p.setSize(7);
+  assert.equal(p.erasing, false);
+  p.toggleEraser();
+  assert.equal(p.erasing, true);
+  assert.equal(p.size, 20);
+  p.setSize(25);
+  p.toggleEraser();
+  assert.equal(p.erasing, false);
+  assert.equal(p.color, '#ffffff');
+  assert.equal(p.size, 7);
+  p.toggleEraser();
+  assert.equal(p.size, 25);
+  p.selectColor('#12ab34');
+  assert.equal(p.erasing, false);
+  assert.equal(p.color, '#12ab34');
+  assert.equal(p.size, 7);
+  p.locked = true;
+  p.toggleEraser(); p.selectColor('#123456'); p.setSize(1);
+  assert.equal(p.color, '#12ab34');
+  assert.equal(p.size, 7);
+});
+
+test('shape tools replace the preview during a drag and submit as ordinary valid strokes', () => {
+  const p = pad();
+  p.canvas = {setPointerCapture() {}};
+  p.point = event => event.point;
+  const pointer = (type, x, y) => ({type, button:0, pointerId:1, point:{x,y}, preventDefault() {}});
+  for (const [shape, count] of [['line',2],['rectangle',5],['ellipse',49]]) {
+    p.selectShape(shape);
+    p.selectColor('#123456');
+    assert.equal(p.shape, shape);
+    p.down(pointer('pointerdown',.8,.7));
+    p.move(pointer('pointermove',.2,.3));
+    p.move(pointer('pointermove',.1,.2));
+    p.end(pointer('pointerup',.1,.2));
+    assert.equal(p.strokes.at(-1).points.length,count);
+    assert.equal(p.strokes.at(-1).color,'#123456');
+    if (shape !== 'line') assert.deepEqual(p.strokes.at(-1).points[0],p.strokes.at(-1).points.at(-1));
+  }
+  assert.equal(p.strokes.length,3);
+  assert.deepEqual(validateDrawing(p.strokes),p.strokes);
+  const ellipse=p.strokes.at(-1);
+  p.undo(); assert.equal(p.strokes.length,2);
+  p.redo(); assert.deepEqual(p.strokes.at(-1),ellipse);
+  p.toggleEraser(); assert.equal(p.shape,null);
+  p.selectShape('line'); assert.equal(p.erasing,false);
+  p.locked=true; p.selectShape('rectangle'); assert.equal(p.shape,'line');
 });

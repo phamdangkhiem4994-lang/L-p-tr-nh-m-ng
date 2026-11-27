@@ -1,9 +1,10 @@
 import { SoundEffects, transitionSounds, mountSoundControls } from './sound.js';
 import { invitedRoom, mountInvite } from './invite.js';
 import { Connection, enterRoom, readSession, saveSession } from './network.js';
-import { DrawingPad, observeDrawing } from './canvas.js';
-import { landing, lobby, game } from './views.js?v=sketchbook2';
+import { DrawingPad, observeDrawing } from './canvas.js?v=shapes1';
+import { landing, lobby, game } from './views.js?v=shapes1';
 import { results, mountResults } from './results.js?v=album2';
+import { RoomCommunication } from './communication.js?v=chat1';
 
 const root=document.querySelector('#app');
 const notice=document.querySelector('#notice');
@@ -16,6 +17,7 @@ const sound=new SoundEffects({storage:soundStorage,createContext:()=>{
   const Context=window.AudioContext||window.webkitAudioContext;return Context?new Context():null;
 },visible:()=>!document.hidden});
 mountSoundControls(sound,document);
+const communication=new RoomCommunication(document.querySelector('#communication'),{send,toast});
 const drafts=new Map();
 const inviteCode=invitedRoom(location.href);
 function toast(message) {
@@ -28,6 +30,7 @@ function send(message) {
   catch(error){toast(error.message);return false;}
 }
 function reset() {
+  communication.reset();
   connection?.close();connection=null;session=null;snapshot=null;currentKey='';connected=false;
   drafts.clear();saveSession(null);cleanup();showLanding();
 }
@@ -53,10 +56,12 @@ function connect() {
   leaveButton.hidden=false;
   connection?.close();
   connection=new Connection(session,message=>{
+    if(communication.receive(message))return;
     if(message.type==='room.snapshot')receive(message.snapshot);
     else if(message.type==='request.error') {pending=false;if(pad)pad.locked=false;updateControls();toast(message.error);}
   },status=>{
     connected=status==='online';
+    communication.setOnline(connected);
     const labels={online:'● Đã kết nối',connecting:'Đang kết nối…',reconnecting:'Đang kết nối lại…',expired:'Phiên đã hết hạn',displaced:'Phiên đang mở ở cửa sổ khác'};
     connectionStatus.textContent=labels[status]??status;
     connectionStatus.classList.toggle('online',connected);
@@ -73,6 +78,7 @@ function receive(next) {
   const changed=key!==currentKey;
   if(snapshot && snapshot.gameId!==next.gameId)drafts.clear();
   snapshot=next;
+  communication.show(session.playerId);
   if(changed){pending=false;currentKey=key;}
   // Preserve the live canvas and typed answer when another player reconnects.
   if(changed||next.phase==='lobby'||next.phase==='reveal'||!next.task)render();
@@ -105,19 +111,34 @@ function render() {
     const key=`${snapshot.gameId}:${snapshot.turnId}`;
     if(!drafts.has(key))drafts.set(key,[]);
     pad=new DrawingPad(drawing,drafts.get(key),()=>updateControls());
+    const colorPicker=root.querySelector('#custom-color');
+    const sizeInput=root.querySelector('#brush-size');
+    const syncTools=()=>{
+      root.querySelector('#pencil').setAttribute('aria-pressed',String(!pad.erasing&&!pad.shape));
+      root.querySelectorAll('[data-shape]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.shape===pad.shape)));
+      root.querySelector('#eraser').setAttribute('aria-pressed',String(pad.erasing));
+      root.querySelectorAll('[data-color]').forEach(button=>{
+        const selected=!pad.erasing&&button.dataset.color===pad.inkColor;
+        button.classList.toggle('selected',selected);
+        button.setAttribute('aria-pressed',String(selected));
+      });
+      colorPicker.value=pad.inkColor;
+      sizeInput.value=String(pad.size);
+      root.querySelector('#size-name').textContent=pad.erasing?'Cỡ tẩy':'Nét bút';
+      root.querySelector('#brush-value').value=pad.size;
+      const dot=root.querySelector('#brush-dot');
+      dot.style.setProperty('--dot-size',pad.size+'px');
+      dot.style.setProperty('--dot-color',pad.color);
+    };
     root.querySelectorAll('[data-color]').forEach(button=>button.addEventListener('click',()=>{
-      if(pending)return;
-      pad.selectColor(button.dataset.color);
-      root.querySelectorAll('[data-color]').forEach(b=>{b.classList.toggle('selected',b===button);b.setAttribute('aria-pressed',String(b===button));});
-      root.querySelector('#eraser').setAttribute('aria-pressed','false');
+      pad.selectColor(button.dataset.color);syncTools();
     }));
-    root.querySelector('#brush-size').addEventListener('input',event=>{pad.size=Number(event.target.value);root.querySelector('#brush-value').value=pad.size;});
-    root.querySelector('#eraser').addEventListener('click',()=>{
-      if(pending)return;
-      pad.toggleEraser();
-      root.querySelector('#eraser').setAttribute('aria-pressed',String(pad.color==='#ffffff'));
-      root.querySelectorAll('[data-color]').forEach(b=>{const selected=b.dataset.color===pad.color;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
-    });
+    colorPicker.addEventListener('input',()=>{pad.selectColor(colorPicker.value);syncTools();});
+    sizeInput.addEventListener('input',()=>{pad.setSize(Number(sizeInput.value));syncTools();});
+    root.querySelector('#pencil').addEventListener('click',()=>{pad.selectTool(false);syncTools();});
+    root.querySelector('#eraser').addEventListener('click',()=>{pad.toggleEraser();syncTools();});
+    root.querySelectorAll('[data-shape]').forEach(button=>button.addEventListener('click',()=>{pad.selectShape(button.dataset.shape);syncTools();}));
+    syncTools();
     root.querySelector('#undo').addEventListener('click',()=>pad.undo());
     root.querySelector('#redo').addEventListener('click',()=>pad.redo());
     const shortcuts=event=>{
@@ -165,6 +186,7 @@ function updateControls() {
   if(submitButton)submitButton.disabled=!connected||pending||(pad?!pad.hasInk():!root.querySelector('#guess')?.value.trim());
   if(pad) {
     pad.locked=pending;
+    root.querySelectorAll('[data-color],[data-shape],#custom-color,#brush-size,#pencil,#eraser').forEach(control=>control.disabled=pending);
     root.querySelector('#undo').disabled=pending||!pad.strokes.length;
     root.querySelector('#redo').disabled=pending||!pad.redoStrokes.length;
     root.querySelector('#clear').disabled=pending||!pad.strokes.length;

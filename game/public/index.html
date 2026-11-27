@@ -8,7 +8,7 @@
   <title>TRUYỀN NÉT · Vẽ tiếp, vui thêm</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237149bd'/%3E%3Cpath d='M9 26 25 10l5 5-16 16-6 1z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/scrapbook.css?v=album6">
+  <link rel="stylesheet" href="/scrapbook.css?v=chat1">
 </head>
 <body>
   <header class="site-header">
@@ -16,8 +16,25 @@
     <div class="header-actions"><details class="sound-settings"><summary aria-label="Cài đặt âm thanh">♫ <span>Âm thanh</span></summary><div class="sound-panel"><button id="sound-toggle" type="button" class="button secondary" aria-pressed="true">♫ Âm thanh bật</button><label for="sound-volume">Âm lượng <output id="sound-value">35%</output></label><input id="sound-volume" type="range" min="0" max="100" value="35" step="5"><p>Hiệu ứng nhẹ cho lượt chơi. Tab đang ẩn sẽ im lặng.</p></div></details><span id="connection" role="status">Vẽ tiếp, vui thêm.</span><button id="leave" class="text-button" hidden>Rời phòng ↗</button></div>
   </header>
   <main id="app"></main>
+  <details id="communication" class="communication" hidden>
+    <summary><span>💬 Chat phòng</span><span id="chat-unread" hidden></span><span id="voice-badge"></span></summary>
+    <div class="communication-panel">
+      <section class="voice-panel" aria-labelledby="voice-title">
+        <div class="voice-heading"><h2 id="voice-title">Voice chat</h2><span id="voice-count">0 người</span></div>
+        <div id="voice-members" class="voice-members"></div>
+        <p id="voice-status" role="status">Bật mic để nói chuyện với hội bạn.</p>
+        <div class="voice-actions"><button type="button" class="button secondary" id="voice-join">Tham gia voice</button><button type="button" class="button secondary" id="voice-mute" hidden>Tắt mic</button><button type="button" class="tool" id="voice-leave" hidden>Rời voice</button></div>
+        <div id="voice-audio"></div>
+      </section>
+      <section class="chat-panel" aria-labelledby="chat-title">
+        <h2 id="chat-title">Tin nhắn phòng</h2>
+        <div id="chat-log" role="log" aria-live="polite" aria-label="Tin nhắn" tabindex="0"></div>
+        <form id="chat-form"><input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Nhập tin nhắn…" aria-label="Tin nhắn của bạn" required><button class="button primary" id="chat-send" type="submit">Gửi</button></form>
+      </section>
+    </div>
+  </details>
   <div id="notice" class="notice" role="alert" hidden></div>
   <footer class="site-footer"><div class="footer-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>Mỗi nét vẽ, một bất ngờ.</span><span>3–8 người · Không cần biết vẽ</span></footer>
-  <script type="module" src="/client/app.js?v=album2"></script>
+  <script type="module" src="/client/app.js?v=chat1"></script>
 </body>
 </html>
