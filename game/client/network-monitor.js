@@ -1,3 +1,5 @@
+import { PROFILES } from './network-simulator.js?v=lab1';
+
 const encoder = new TextEncoder();
 const WINDOW = 5000;
 const MAX_LOG = 40;
@@ -72,10 +74,39 @@ export async function monitoredFetch(url, options = {}, meter = metrics) {
 
 const wsLabels = { idle: 'Chưa kết nối', connecting: 'Đang kết nối', online: 'Đã kết nối', reconnecting: 'Đang kết nối lại', offline: 'Mất mạng', expired: 'Hết phiên', displaced: 'Phiên bị thay thế', kicked: 'Đã rời phòng' };
 
-export function mountNetworkMonitor(panel, { health, room, voice }) {
+export function mountNetworkMonitor(panel, { health, room, voice, simulator, setOffline }) {
   const get = id => panel.querySelector('#' + id);
   const put = (id, value) => { get(id).textContent = value; };
   const rate = value => `${value.toFixed(2)} KiB/s`;
+  const profile = get('lab-profile');
+  const fields = ['delay', 'jitter', 'loss'];
+  function updateSliders() {
+    for (const field of fields) {
+      const slider = get('lab-' + field);
+      if (profile.value !== 'custom') slider.value = PROFILES[profile.value][field];
+      slider.disabled = profile.value !== 'custom';
+      put('lab-' + field + '-value', slider.value + (field === 'loss' ? '%' : ' ms'));
+    }
+  }
+  profile.addEventListener('change', updateSliders);
+  for (const field of fields) get('lab-' + field).addEventListener('input', updateSliders);
+  get('lab-apply').addEventListener('click', () => {
+    simulator.configure(profile.value, Object.fromEntries(fields.map(field => [field, Number(get('lab-' + field).value)])));
+    render();
+  });
+  get('lab-reset').addEventListener('click', () => {
+    profile.value = 'normal';
+    updateSliders();
+    simulator.configure('normal');
+    if (simulator.offline) setOffline(false);
+    render();
+  });
+  get('lab-offline').addEventListener('click', () => {
+    setOffline(!simulator.offline);
+    metrics.log('LAB', simulator.offline ? 'Ngắt kết nối giả lập' : 'Khôi phục kết nối');
+    render();
+  });
+  updateSliders();
   let checking = false;
   async function check() {
     if (checking) return;
@@ -85,8 +116,15 @@ export function mountNetworkMonitor(panel, { health, room, voice }) {
     finally { checking = false; get('net-check').disabled = false; render(); }
   }
   function render() {
-    put('net-summary', metrics.ping == null ? 'Mạng' : `${metrics.ping} ms`);
+    put('net-summary', (metrics.ping == null ? 'Mạng' : `${metrics.ping} ms`) + (simulator.active ? ' · LAB' : ''));
     if (!panel.open) return;
+    const { delay, jitter, loss } = simulator.config;
+    put('lab-badge', simulator.offline ? 'OFFLINE' : simulator.active ? 'BẬT' : 'TẮT');
+    get('lab-badge').classList.toggle('active', simulator.active);
+    put('lab-status', simulator.offline ? 'WebSocket đã ngắt giả lập.' : simulator.active ? `Đang áp dụng: ${delay} ms ± ${jitter} ms mỗi chiều · bỏ ${loss}% thông điệp.` : 'Mô phỏng tắt.');
+    put('lab-offline', simulator.offline ? 'Kết nối lại' : 'Ngắt kết nối');
+    get('lab-offline').setAttribute('aria-pressed', String(simulator.offline));
+    for (const field of ['delayed', 'dropped', 'cancelled']) put('lab-' + field, simulator.stats[field]);
     put('net-ping', metrics.ping == null ? '—' : `${metrics.ping} ms`);
     put('net-http', metrics.http);
     put('net-ws', wsLabels[metrics.ws] ?? metrics.ws);
@@ -115,7 +153,7 @@ export function mountNetworkMonitor(panel, { health, room, voice }) {
     });
     get('net-events').replaceChildren(...entries);
   }
-  panel.addEventListener('toggle', () => { if (panel.open) { render(); check(); } });
+  panel.addEventListener('toggle', event => { if (event.target === panel && panel.open) { render(); check(); } });
   get('net-check').addEventListener('click', check);
   setInterval(render, 1000);
   render();

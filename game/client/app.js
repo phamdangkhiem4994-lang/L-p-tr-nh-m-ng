@@ -1,7 +1,8 @@
 import { SoundEffects, transitionSounds, mountSoundControls } from './sound.js';
 import { invitedRoom, mountInvite } from './invite.js';
-import { Connection, enterRoom, readSession, saveSession, checkHealth } from './network.js?v=reconnect1';
-import { mountNetworkMonitor } from './network-monitor.js?v=reconnect1';
+import { Connection, enterRoom, readSession, saveSession, checkHealth } from './network.js?v=lab1';
+import { mountNetworkMonitor, metrics } from './network-monitor.js?v=lab1';
+import { NetworkSimulator } from './network-simulator.js?v=lab1';
 import { DrawingPad, observeDrawing } from './canvas.js?v=shapes1';
 import { landing, lobby, game } from './views.js?v=topics1';
 import { results, mountResults } from './results.js?v=album2';
@@ -21,7 +22,10 @@ const sound=new SoundEffects({storage:soundStorage,createContext:()=>{
 },visible:()=>!document.hidden});
 mountSoundControls(sound,document);
 const communication=new RoomCommunication(document.querySelector('#communication'),{send,toast});
+const simulator=new NetworkSimulator({log:label=>metrics.log('LAB',label)});
 mountNetworkMonitor(document.querySelector('#network-monitor'),{
+  simulator,
+  setOffline:value=>{simulator.offline=value;connection?.setSimulationOffline(value);},
   health:checkHealth,
   room:()=>snapshot?`${snapshot.players.filter(player=>player.online).length}/${snapshot.players.length} online`:'Chưa vào phòng',
   voice:()=>{
@@ -83,7 +87,7 @@ function connect() {
       const text=status==='kicked'?'Chủ phòng đã đưa bạn ra khỏi phòng.':status==='expired'?'Phòng hoặc phiên đã hết hạn. Hãy vào phòng lại.':'Phiên đã mở ở cửa sổ khác. Mỗi người dùng một tab riêng nhé.';
       reset();toast(text);
     } else updateControls();
-  });
+  },{simulator});
 }
 function receive(next) {
   if(pending&&snapshot?.task&&((next.turnId===snapshot.turnId&&next.submitted)||(!interruptedSubmission&&next.turnId!==snapshot.turnId)))sound.play('submit');
