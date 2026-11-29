@@ -26,6 +26,23 @@ async function connect(url,session,options) {
   ws.send(JSON.stringify({type:'session.attach',...session}));
   return {ws,messages,wait,send:m=>ws.send(JSON.stringify(m)),snapshot:predicate=>wait(m=>m.type==='room.snapshot'&&predicate(m.snapshot)).then(m=>m.snapshot)};
 }
+test('authenticated network ping echoes only to the requester without changing room state',async t=>{
+ const {url}=await launch(t);
+ const a=(await post(url,'/api/rooms',{name:'A'})).data;
+ const b=(await post(url,`/api/rooms/${a.roomCode}/join`,{name:'B'})).data;
+ const peers=await Promise.all([a,b].map(session=>connect(url,session)));
+ t.after(()=>peers.forEach(peer=>peer.ws.terminate()));
+ const [alice,bob]=peers;
+ await Promise.all(peers.map(peer=>peer.snapshot(s=>s.players.length===2&&s.players.every(p=>p.online))));
+ assert.equal((await alice.wait(m=>m.type==='session.ready')).networkPing,true);
+ const snapshots=alice.messages.filter(m=>m.type==='room.snapshot').length;
+ alice.send({type:'network.ping',id:'bad'});
+ alice.send({type:'network.ping',id:7});
+ assert.deepEqual(await alice.wait(m=>m.type==='network.pong'),{type:'network.pong',id:7});
+ assert.equal(alice.messages.filter(m=>m.type==='room.snapshot').length,snapshots);
+ assert.equal(bob.messages.some(m=>m.type==='network.pong'),false);
+});
+
 test('three real clients play simultaneous chains and share a private step-by-step reveal',async t=>{
  const {url}=await launch(t);
  const a=(await post(url,'/api/rooms',{name:'A'})).data;

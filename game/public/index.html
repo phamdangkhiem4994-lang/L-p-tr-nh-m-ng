@@ -8,7 +8,7 @@
   <title>TRUYỀN NÉT · Vẽ tiếp, vui thêm</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%237149bd'/%3E%3Cpath d='M9 26 25 10l5 5-16 16-6 1z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/scrapbook.css?v=chat1">
+  <link rel="stylesheet" href="/scrapbook.css?v=network1">
 </head>
 <body>
   <header class="site-header">
@@ -33,8 +33,30 @@
       </section>
     </div>
   </details>
+  <details id="network-monitor" class="network-monitor">
+    <summary><span aria-hidden="true">▥</span> <span id="net-summary">Mạng</span></summary>
+    <div class="network-panel">
+      <div class="network-heading"><div><p>NETWORK MONITOR</p><h2>Giám sát kết nối</h2></div><button id="net-check" type="button" class="tool">Kiểm tra HTTP</button></div>
+      <div class="network-hero"><span>WebSocket RTT</span><strong id="net-ping">—</strong><small>Đo mỗi 5 giây khi trong phòng</small></div>
+      <dl class="network-grid">
+        <div><dt>HTTP API</dt><dd id="net-http">—</dd></div>
+        <div><dt>WebSocket</dt><dd id="net-ws">—</dd></div>
+        <div><dt>WebRTC</dt><dd id="net-rtc">—</dd></div>
+        <div><dt>Người chơi</dt><dd id="net-room">—</dd></div>
+        <div><dt>↑ Gửi / giây</dt><dd id="net-tx">—</dd></div>
+        <div><dt>↓ Nhận / giây</dt><dd id="net-rx">—</dd></div>
+        <div><dt>Thông điệp gửi</dt><dd id="net-sent">0</dd></div>
+        <div><dt>Thông điệp nhận</dt><dd id="net-received">0</dd></div>
+      </dl>
+      <div class="network-subhead"><h3>Độ trễ theo thời gian</h3><small id="net-scale"></small></div>
+      <div id="net-graph" class="network-graph" role="img" aria-label="Biểu đồ RTT của 30 mẫu gần nhất"></div>
+      <div class="network-subhead"><h3>Nhật ký mạng</h3><small>20 sự kiện gần nhất</small></div>
+      <ul id="net-events" class="network-events" aria-label="Sự kiện mạng"></ul>
+      <p class="network-note">Số liệu theo tab: HTTP và WebSocket, dung lượng JSON UTF-8 trung bình 5 giây. Không bao gồm header, overhead giao thức hay dữ liệu âm thanh P2P. Nhật ký chỉ ghi loại thông điệp và kích thước.</p>
+    </div>
+  </details>
   <div id="notice" class="notice" role="alert" hidden></div>
   <footer class="site-footer"><div class="footer-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>Mỗi nét vẽ, một bất ngờ.</span><span>3–8 người · Không cần biết vẽ</span></footer>
-  <script type="module" src="/client/app.js?v=chat1"></script>
+  <script type="module" src="/client/app.js?v=network1"></script>
 </body>
 </html>

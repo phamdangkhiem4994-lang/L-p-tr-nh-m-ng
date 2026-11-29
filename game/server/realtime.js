@@ -103,10 +103,14 @@ export function attachRealtime(server,store,{sameOrigin}) {
           const old=sessions.get(key(code,message.playerId));
           sessions.set(key(code,message.playerId),ws);if(old)old.close(4002,'Session resumed elsewhere');
           store.setOnline(code,message.playerId,true);
-          send(ws,{type:'session.ready',playerId:message.playerId});
+          send(ws,{type:'session.ready',playerId:message.playerId,networkPing:true});
           send(ws,{type:'chat.history',entries:store.room(code).chat??[]});broadcast(code);return;
         }
         if(sessions.get(key(code,ws.identity.playerId))!==ws)throw new GameError('Phiên này đã được mở ở nơi khác.');
+        if(message.type==='network.ping') {
+          if(Number.isSafeInteger(message.id)&&message.id>=0)send(ws,{type:'network.pong',id:message.id});
+          return;
+        }
         if(communication){communicate(ws,message);return;}
         if(message.type==='session.leave') {
           store.leave(code,ws.identity.playerId);sessions.delete(key(code,ws.identity.playerId));

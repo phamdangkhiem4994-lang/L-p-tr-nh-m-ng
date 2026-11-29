@@ -1,6 +1,7 @@
 import { SoundEffects, transitionSounds, mountSoundControls } from './sound.js';
 import { invitedRoom, mountInvite } from './invite.js';
-import { Connection, enterRoom, readSession, saveSession } from './network.js';
+import { Connection, enterRoom, readSession, saveSession, checkHealth } from './network.js?v=network1';
+import { mountNetworkMonitor } from './network-monitor.js';
 import { DrawingPad, observeDrawing } from './canvas.js?v=shapes1';
 import { landing, lobby, game } from './views.js?v=shapes1';
 import { results, mountResults } from './results.js?v=album2';
@@ -18,6 +19,16 @@ const sound=new SoundEffects({storage:soundStorage,createContext:()=>{
 },visible:()=>!document.hidden});
 mountSoundControls(sound,document);
 const communication=new RoomCommunication(document.querySelector('#communication'),{send,toast});
+mountNetworkMonitor(document.querySelector('#network-monitor'),{
+  health:checkHealth,
+  room:()=>snapshot?`${snapshot.players.filter(player=>player.online).length}/${snapshot.players.length} online`:'Chưa vào phòng',
+  voice:()=>{
+    if(!communication.voiceId)return communication.joining?'Đang mở mic':'Chưa tham gia';
+    const peers=[...communication.peers.values()];
+    if(!peers.length)return 'Đang chờ bạn chơi';
+    return `${peers.filter(peer=>peer.pc.connectionState==='connected').length}/${peers.length} kết nối P2P`;
+  }
+});
 const drafts=new Map();
 const inviteCode=invitedRoom(location.href);
 function toast(message) {
