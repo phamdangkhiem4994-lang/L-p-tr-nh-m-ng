@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: truyen-net
+    name: l-p-tr-nh-m-ng
     runtime: node
     plan: free
-    region: singapore
+    region: oregon
     branch: main
     rootDir: game
     buildCommand: npm install --omit=dev && npm test

@@ -49,6 +49,6 @@ Chạy một instance vì phòng đang lưu trong bộ nhớ. Server ngủ/khở
 
 Trang gốc `index.html` là giao diện game được tạo từ `game/public/index.html` bằng `node game/scripts/build-pages.mjs`. CSS và JS dùng đường dẫn tương đối, chạy được dưới đường dẫn repo `/L-p-tr-nh-m-ng/`. Khi sửa HTML giao diện, chạy lại script trước khi commit.
 
-GitHub Pages đọc nhánh `main`, thư mục gốc. Trang này kết nối HTTP/WSS tới `https://truyen-net.onrender.com` qua meta `game-api-origin`. Link mời vẫn trỏ về trang GitHub Pages đang mở. Server chỉ cho phép thêm origin chính xác `https://phamdangkhiem4994-lang.github.io` qua biến `ALLOWED_ORIGINS` (phân cách bằng dấu phẩy nếu cần nhiều origin).
+GitHub Pages đọc nhánh `main`, thư mục gốc. Trang này kết nối HTTP/WSS tới `https://l-p-tr-nh-m-ng.onrender.com` qua meta `game-api-origin`. Link mời vẫn trỏ về trang GitHub Pages đang mở. Server chỉ cho phép thêm origin chính xác `https://phamdangkhiem4994-lang.github.io` qua biến `ALLOWED_ORIGINS` (phân cách bằng dấu phẩy nếu cần nhiều origin).
 
 Trang whiteboard trước đây được giữ tại `whiteboard_lab.html`.
