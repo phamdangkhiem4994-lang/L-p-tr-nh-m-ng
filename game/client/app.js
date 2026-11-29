@@ -3,9 +3,10 @@ import { invitedRoom, mountInvite } from './invite.js';
 import { Connection, enterRoom, readSession, saveSession, checkHealth } from './network.js?v=reconnect1';
 import { mountNetworkMonitor } from './network-monitor.js?v=reconnect1';
 import { DrawingPad, observeDrawing } from './canvas.js?v=shapes1';
-import { landing, lobby, game } from './views.js?v=shapes1';
+import { landing, lobby, game } from './views.js?v=topics1';
 import { results, mountResults } from './results.js?v=album2';
 import { RoomCommunication } from './communication.js?v=chat1';
+import { generateTopics, readTopicHistory, rememberTopic } from './topics.js';
 
 const root=document.querySelector('#app');
 const notice=document.querySelector('#notice');
@@ -13,7 +14,8 @@ const connectionStatus=document.querySelector('#connection');
 const leaveButton=document.querySelector('#leave');
 let session=readSession(),connection=null,snapshot=null,currentKey='',pad=null,cleanups=[],pending=false;
 let connected=false,toastTimer=null,interruptedSubmission=false;
-let soundStorage;try{soundStorage=localStorage;}catch{}
+let soundStorage,topicStorage;try{soundStorage=localStorage;topicStorage=localStorage;}catch{}
+let topicTimer=null,topicGeneration=0;
 const sound=new SoundEffects({storage:soundStorage,createContext:()=>{
   const Context=window.AudioContext||window.webkitAudioContext;return Context?new Context():null;
 },visible:()=>!document.hidden});
@@ -35,7 +37,7 @@ function toast(message) {
   notice.textContent=message;notice.hidden=false;clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>{notice.hidden=true;},6000);
 }
-function cleanup() {pad?.destroy();pad=null;cleanups.forEach(fn=>fn());cleanups=[];}
+function cleanup() {clearTimeout(topicTimer);topicTimer=null;topicGeneration++;pad?.destroy();pad=null;cleanups.forEach(fn=>fn());cleanups=[];}
 function send(message) {
   try {if(!connected)throw new Error('Đang kết nối lại, vui lòng chờ.');connection.send(message);return true;}
   catch(error){toast(error.message);return false;}
@@ -176,6 +178,41 @@ function render() {
     guess.value=drafts.get(key)??'';
     guess.addEventListener('input',()=>{drafts.set(key,guess.value);updateControls();});
     root.querySelector('#guess-form').addEventListener('submit',event=>{event.preventDefault();submit('text');});
+    const openTopics=root.querySelector('#topic-open');
+    if(openTopics) {
+      const picker=root.querySelector('#topic-picker');
+      const list=root.querySelector('#topic-list');
+      const category=root.querySelector('#topic-category');
+      const refresh=root.querySelector('#topic-refresh');
+      const generate=()=>{
+        picker.hidden=false;
+        list.innerHTML='<p class="topic-loading" role="status">Đang nghĩ ra vài ý tưởng…</p>';
+        openTopics.disabled=true;refresh.disabled=true;category.disabled=true;
+        const generation=++topicGeneration;
+        topicTimer=setTimeout(()=>{
+          if(generation!==topicGeneration||!root.contains(picker))return;
+          const suggestions=generateTopics({
+            category:category.value,
+            used:readTopicHistory(topicStorage,snapshot.roomCode)
+          });
+          list.innerHTML=suggestions.map((suggestion,index)=>`<article class="topic-card"><span>${suggestion.category}</span><p>${suggestion.text}</p><button class="button secondary" type="button" data-topic-index="${index}">Sử dụng</button></article>`).join('');
+          list.querySelectorAll('[data-topic-index]').forEach(button=>button.addEventListener('click',()=>{
+            const suggestion=suggestions[Number(button.dataset.topicIndex)];
+            if(!suggestion)return;
+            guess.value=suggestion.text;
+            guess.dispatchEvent(new Event('input',{bubbles:true}));
+            try {rememberTopic(topicStorage,snapshot.roomCode,suggestion.text);}
+            catch {toast('Đã điền câu, nhưng chưa lưu được lịch sử chủ đề trên thiết bị này.');}
+            guess.focus();
+          }));
+          openTopics.disabled=false;refresh.disabled=false;category.disabled=false;
+          topicTimer=null;
+        },180);
+      };
+      openTopics.addEventListener('click',generate);
+      refresh.addEventListener('click',generate);
+      category.addEventListener('change',generate);
+    }
   }
 }
 function submit(kind) {
