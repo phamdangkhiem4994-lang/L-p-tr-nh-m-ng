@@ -1,7 +1,7 @@
 import { SoundEffects, transitionSounds, mountSoundControls } from './sound.js';
 import { invitedRoom, mountInvite } from './invite.js';
-import { Connection, enterRoom, readSession, saveSession, checkHealth } from './network.js?v=network1';
-import { mountNetworkMonitor } from './network-monitor.js';
+import { Connection, enterRoom, readSession, saveSession, checkHealth } from './network.js?v=reconnect1';
+import { mountNetworkMonitor } from './network-monitor.js?v=reconnect1';
 import { DrawingPad, observeDrawing } from './canvas.js?v=shapes1';
 import { landing, lobby, game } from './views.js?v=shapes1';
 import { results, mountResults } from './results.js?v=album2';
@@ -12,7 +12,7 @@ const notice=document.querySelector('#notice');
 const connectionStatus=document.querySelector('#connection');
 const leaveButton=document.querySelector('#leave');
 let session=readSession(),connection=null,snapshot=null,currentKey='',pad=null,cleanups=[],pending=false;
-let connected=false,toastTimer=null;
+let connected=false,toastTimer=null,interruptedSubmission=false;
 let soundStorage;try{soundStorage=localStorage;}catch{}
 const sound=new SoundEffects({storage:soundStorage,createContext:()=>{
   const Context=window.AudioContext||window.webkitAudioContext;return Context?new Context():null;
@@ -43,7 +43,7 @@ function send(message) {
 function reset() {
   communication.reset();
   connection?.close();connection=null;session=null;snapshot=null;currentKey='';connected=false;
-  drafts.clear();saveSession(null);cleanup();showLanding();
+  pending=false;interruptedSubmission=false;drafts.clear();saveSession(null);cleanup();showLanding();
 }
 function showLanding() {
   root.innerHTML=landing();leaveButton.hidden=true;connectionStatus.textContent='Vẽ tiếp, vui thêm.';
@@ -69,11 +69,12 @@ function connect() {
   connection=new Connection(session,message=>{
     if(communication.receive(message))return;
     if(message.type==='room.snapshot')receive(message.snapshot);
-    else if(message.type==='request.error') {pending=false;if(pad)pad.locked=false;updateControls();toast(message.error);}
+    else if(message.type==='request.error') {pending=false;interruptedSubmission=false;if(pad)pad.locked=false;updateControls();toast(message.error);}
   },status=>{
     connected=status==='online';
+    if(!connected&&pending)interruptedSubmission=true;
     communication.setOnline(connected);
-    const labels={online:'● Đã kết nối',connecting:'Đang kết nối…',reconnecting:'Đang kết nối lại…',expired:'Phiên đã hết hạn',displaced:'Phiên đang mở ở cửa sổ khác'};
+    const labels={online:'● Đã kết nối',connecting:'Đang kết nối…',reconnecting:'Đang kết nối lại…',offline:'Mất mạng · Đang chờ kết nối',expired:'Phiên đã hết hạn',displaced:'Phiên đang mở ở cửa sổ khác'};
     connectionStatus.textContent=labels[status]??status;
     connectionStatus.classList.toggle('online',connected);
     if(status==='expired'||status==='displaced'||status==='kicked') {
@@ -83,13 +84,17 @@ function connect() {
   });
 }
 function receive(next) {
-  if(pending&&snapshot?.task&&(next.submitted||next.turnId!==snapshot.turnId))sound.play('submit');
+  if(pending&&snapshot?.task&&((next.turnId===snapshot.turnId&&next.submitted)||(!interruptedSubmission&&next.turnId!==snapshot.turnId)))sound.play('submit');
   for(const effect of transitionSounds(snapshot,next))sound.play(effect);
   const key=`${next.phase}:${next.gameId}:${next.turnId}:${next.task?.kind??'waiting'}:${next.submitted}`;
   const changed=key!==currentKey;
   if(snapshot && snapshot.gameId!==next.gameId)drafts.clear();
   snapshot=next;
   communication.show(session.playerId);
+  if(interruptedSubmission) {
+    if(!changed&&next.task&&!next.submitted)toast('Đã kết nối lại. Bài chưa được server nhận, bạn có thể gửi lại.');
+    pending=false;interruptedSubmission=false;
+  }
   if(changed){pending=false;currentKey=key;}
   // Preserve the live canvas and typed answer when another player reconnects.
   if(changed||next.phase==='lobby'||next.phase==='reveal'||!next.task)render();
@@ -202,7 +207,10 @@ function updateControls() {
     root.querySelector('#redo').disabled=pending||!pad.redoStrokes.length;
     root.querySelector('#clear').disabled=pending||!pad.strokes.length;
   }
-  if(snapshot?.task&&pending){const status=root.querySelector('#submission-status');if(status)status.textContent='Đang gửi bài…';}
+  const submissionStatus=root.querySelector('#submission-status');
+  if(submissionStatus&&snapshot?.task) {
+    submissionStatus.textContent=!connected?'Mất kết nối. Bản nháp được giữ, đồng hồ vẫn chạy.':pending?'Đang gửi bài…':pad?'Cứ vẽ theo trí tưởng tượng của bạn.':'';
+  }
 }
 function updateClock() {
   const clock=root.querySelector('#clock');if(!clock||!snapshot)return;

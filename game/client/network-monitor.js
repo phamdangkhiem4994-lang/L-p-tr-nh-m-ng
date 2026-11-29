@@ -70,7 +70,7 @@ export async function monitoredFetch(url, options = {}, meter = metrics) {
   }
 }
 
-const wsLabels = { idle: 'Chưa kết nối', connecting: 'Đang kết nối', online: 'Đã kết nối', reconnecting: 'Đang kết nối lại', expired: 'Hết phiên', displaced: 'Phiên bị thay thế', kicked: 'Đã rời phòng' };
+const wsLabels = { idle: 'Chưa kết nối', connecting: 'Đang kết nối', online: 'Đã kết nối', reconnecting: 'Đang kết nối lại', offline: 'Mất mạng', expired: 'Hết phiên', displaced: 'Phiên bị thay thế', kicked: 'Đã rời phòng' };
 
 export function mountNetworkMonitor(panel, { health, room, voice }) {
   const get = id => panel.querySelector('#' + id);
