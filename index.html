@@ -52,6 +52,25 @@
       </dl>
       <div class="network-subhead"><h3>Độ trễ theo thời gian</h3><small id="net-scale"></small></div>
       <div id="net-graph" class="network-graph" role="img" aria-label="Biểu đồ RTT của 30 mẫu gần nhất"></div>
+      <details class="network-lab" id="network-lab">
+        <summary><span>Network Lab <small>Phòng thí nghiệm mạng</small></span><strong id="lab-badge">TẮT</strong></summary>
+        <p class="network-note">Mô phỏng thông điệp WebSocket trên tab này, sau khi đã vào phòng.</p>
+        <label for="lab-profile">Chế độ mạng</label>
+        <select id="lab-profile"><option value="normal">Bình thường</option><option value="mobile">4G giả lập</option><option value="weak">Mạng yếu</option><option value="severe">Mạng rất yếu</option><option value="custom">Tùy chỉnh</option></select>
+        <div class="lab-sliders">
+          <label for="lab-delay">Độ trễ mỗi chiều <output id="lab-delay-value">0 ms</output></label>
+          <input id="lab-delay" type="range" min="0" max="2000" step="20" value="0">
+          <label for="lab-jitter">Jitter <output id="lab-jitter-value">0 ms</output></label>
+          <input id="lab-jitter" type="range" min="0" max="500" step="10" value="0">
+          <label for="lab-loss">Bỏ thông điệp <output id="lab-loss-value">0%</output></label>
+          <input id="lab-loss" type="range" min="0" max="100" step="1" value="0">
+        </div>
+        <div class="lab-actions"><button id="lab-apply" class="tool" type="button">Áp dụng</button><button id="lab-reset" class="tool" type="button">Mặc định</button></div>
+        <button id="lab-offline" class="tool lab-offline" type="button" aria-pressed="false">Ngắt kết nối</button>
+        <p id="lab-status" role="status" class="network-note">Mô phỏng tắt.</p>
+        <dl class="network-grid lab-stats"><div><dt>Đã trì hoãn</dt><dd id="lab-delayed">0</dd></div><div><dt>Đã bỏ</dt><dd id="lab-dropped">0</dd></div><div><dt>Hủy khi ngắt kết nối</dt><dd id="lab-cancelled">0</dd></div></dl>
+        <p class="network-note">Độ trễ áp dụng hai chiều; RTT gồm thời gian mô phỏng. HTTP và âm thanh P2P không được mô phỏng. Bỏ thông điệp ở tầng ứng dụng, không phải mất gói TCP. Đồng hồ trò chơi vẫn chạy.</p>
+      </details>
       <div class="network-subhead"><h3>Nhật ký mạng</h3><small>20 sự kiện gần nhất</small></div>
       <ul id="net-events" class="network-events" aria-label="Sự kiện mạng"></ul>
       <p class="network-note">Số liệu theo tab: HTTP và WebSocket, dung lượng JSON UTF-8 trung bình 5 giây. Không bao gồm header, overhead giao thức hay dữ liệu âm thanh P2P. Nhật ký chỉ ghi loại thông điệp và kích thước.</p>
